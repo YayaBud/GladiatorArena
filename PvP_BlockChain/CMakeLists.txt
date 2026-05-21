@@ -28,12 +28,9 @@ set(GLADIATOR_SOURCES
 add_executable(PvP_BlockChain ${GLADIATOR_SOURCES})
 target_include_directories(PvP_BlockChain PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
-set(GLADIATOR_LOCAL_SFML_DIR
-    "${CMAKE_CURRENT_SOURCE_DIR}/../GladiatorSFML/out/build/x64-debug/_deps/sfml-build"
-)
-if(MSVC AND EXISTS "${GLADIATOR_LOCAL_SFML_DIR}/SFMLConfig.cmake")
-    set(SFML_DIR "${GLADIATOR_LOCAL_SFML_DIR}" CACHE PATH "Local SFML config")
-endif()
+# Ignore stale SFML package-registry entries from other workspaces.
+set(CMAKE_FIND_USE_PACKAGE_REGISTRY FALSE)
+set(CMAKE_FIND_USE_SYSTEM_PACKAGE_REGISTRY FALSE)
 
 find_package(SFML 2.5 COMPONENTS graphics window system audio QUIET)
 if(NOT SFML_FOUND)

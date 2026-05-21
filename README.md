@@ -1,47 +1,47 @@
 # Gladiator Arena
 
-Gladiator Arena is a hybrid project: a native SFML fighting game paired with an on-chain backend for character ownership, battle rewards, weapons, currency, battle trophies, and marketplace listings (contracts + Node bridge).
+![Gladiator Arena battle scene](PvP_BlockChain/Resources/Images/Background/arena.jpg)
 
-## What is in this repo
+Gladiator Arena is a hybrid project: a native SFML fighting game paired with an on-chain backend for character ownership, battle rewards, weapons, currency, trophies, and marketplace listings.
 
-- **`PvP_BlockChain/`** — Main C++/SFML game client (Windows HTTP for bridge calls).
-- **`blockchain/`** — Hardhat project; contracts live in `contracts/GladiatorArenaSystem.sol`.
-- **`node_bridge/`** — Express server that signs transactions with a deployer key for local demos.
-- **`web/`** — Static download page for packaged builds.
-- **`GladiatorSFML/`** — **Experimental / optional** ImGui + SFML menu shell (not wired to the bridge or the main game loop). Use **`PvP_BlockChain`** as the supported client.
+## Repository map
 
-## Current product scope (what is actually wired)
+- `PvP_BlockChain/` - Main C++/SFML game client. This is the supported client.
+- `blockchain/` - Hardhat contract project. The core contracts live in `contracts/GladiatorArenaSystem.sol`.
+- `node_bridge/` - Express bridge that signs transactions with a deployer key for local demos.
+- `web/` - Static download page for packaged builds.
+- `GladiatorSFML/` - Experimental ImGui + SFML menu shell. It is not wired into the bridge or the main game loop.
 
-| Feature | Status |
-|--------|--------|
-| Local two-player combat | Implemented in `PvP_BlockChain`. |
-| Wallet addresses on main menu | Used as `player1` / `player2` in battle settlement. |
-| Optional **character token IDs** (digits) on main menu | Sent as `winnerCharacterId` to the bridge so `BattleArena` can call `recordVictory` for the winning player’s gladiator when set. |
-| Post-match settlement + trophy + AGLD reward | Game → `POST /mintNFT` on the bridge → `BattleArena.settleBattle`. |
-| Store → bridge (demo) | **Wallet** submenu: ping `/health`, mint demo AGLD to Player1 via `/currency/mint`. **Weapons** submenu: mint Iron Sword (id 1) or Aegis Shield (id 2) via `/weapons/mint` to Player1’s wallet. **Offline upgrades** submenu: local-only gold (not on-chain). |
-| Marketplace list/buy (characters / weapons) | Implemented **in contracts and bridge HTTP API** only; not exposed inside the SFML UI (use curl/Postman or a small dapp against the bridge for demos). |
+## What is wired today
 
-## Bridge configuration (game client)
+- Local two-player combat is implemented in `PvP_BlockChain`.
+- Wallet addresses entered on the main menu are used as `player1` and `player2` during battle settlement.
+- Optional character token IDs can be entered on the main menu and are forwarded as `winnerCharacterId`, allowing the bridge to call `recordVictory` for the winning gladiator.
+- Post-match settlement flows from the game to `POST /mintNFT` on the bridge and then to `BattleArena.settleBattle` on-chain.
+- The in-game store has demo bridge actions for health, currency, and weapon minting, while offline upgrades stay local-only.
+- Marketplace list/buy endpoints exist in the contracts and bridge API, but they are not exposed in the SFML UI.
 
-The client reads optional JSON at **`Resources/bridge_config.json`** (search path includes the working directory and `PvP_BlockChain/` — see `ResourcePaths.cpp`). If the file is missing, defaults match local bridge defaults.
+## Bridge configuration
 
-Copy and edit the example:
+The client reads optional JSON from `Resources/bridge_config.json`. The search path includes the working directory and `PvP_BlockChain/` itself, so the file can live alongside the executable or in the project resources folder. If the file is missing, the client falls back to local bridge defaults.
 
-- [`PvP_BlockChain/Resources/bridge_config.example.json`](PvP_BlockChain/Resources/bridge_config.example.json) → `Resources/bridge_config.json`
+Copy the example config and edit it as needed:
+
+- [`PvP_BlockChain/Resources/bridge_config.example.json`](PvP_BlockChain/Resources/bridge_config.example.json) -> `Resources/bridge_config.json`
 
 Supported keys:
 
-- `baseUrl` — e.g. `http://localhost:3000`
-- `mintPath` — default `/mintNFT`
-- `weaponName` — string sent in the battle settlement JSON (metadata / display)
+- `baseUrl` - for example `http://localhost:3000`
+- `mintPath` - default `/mintNFT`
+- `weaponName` - string sent in the battle settlement JSON for metadata and display
 
-## Architecture
+## How it fits together
 
 1. The SFML game runs locally and resolves a match.
 2. The winner confirms settlement in the client.
-3. The client posts JSON to `node_bridge` (URL from `bridge_config.json`).
+3. The client posts JSON to `node_bridge` using the URL from `bridge_config.json`.
 4. The bridge calls `BattleArena.settleBattle` on-chain.
-5. `BattleArena` mints arena currency to the winner, mints a trophy NFT, and optionally calls `GladiatorCharacter.recordVictory` when `winnerCharacterId` is non-zero.
+5. `BattleArena` mints arena currency, mints a trophy NFT, and optionally calls `GladiatorCharacter.recordVictory` when `winnerCharacterId` is set.
 
 ## Local setup
 
@@ -61,7 +61,7 @@ Start a local chain in a separate shell if needed, then deploy:
 npm run deploy:local
 ```
 
-That writes `blockchain/deployments.generated.json` and `node_bridge/contracts.generated.json` (when the path is writable).
+That writes `blockchain/deployments.generated.json` and `node_bridge/contracts.generated.json` when the destination is writable.
 
 ### 2. Bridge
 
@@ -80,14 +80,15 @@ cmake -S . -B build
 cmake --build build --config Release
 ```
 
-Run the built executable with the `Resources/` folder beside it (or from a directory where `findResourcePath` can resolve `Resources/`).
+Run the built executable with the `Resources/` folder beside it, or from a directory where `findResourcePath` can resolve `Resources/`.
 
 ## Platform notes
 
-- **HTTP in the game** is implemented with **WinHTTP** (`PvP_BlockChain/http_client.cpp`). Non-Windows builds compile but bridge calls return an error string unless you add a portable HTTP backend.
+- HTTP in the game is implemented with WinHTTP in `PvP_BlockChain/http_client.cpp`.
+- Non-Windows builds can still compile, but bridge calls return an error string unless you add a portable HTTP backend.
 
-## Important note on marketplace endpoints
+## Security note
 
-The bridge includes marketplace endpoints that accept raw private keys. That is only for local private-chain demos. A real production deployment would move those actions to user-signed wallet transactions rather than server-side key handling.
+The bridge marketplace endpoints accept raw private keys. That is acceptable only for a local private-chain demo. A production deployment should move those actions to user-signed wallet transactions instead of server-side key handling.
 
-Battle settlement from the game is also **server-signed** via `PRIVATE_KEY` on the bridge — appropriate for local testing only.
+Battle settlement from the game is also server-signed via `PRIVATE_KEY` on the bridge, so it should be treated as a local-testing pattern rather than a production design.
